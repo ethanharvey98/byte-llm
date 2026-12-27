@@ -20,5 +20,5 @@ cd "${REPO_DIR}"
 mkdir -p /cluster/tufts/hugheslab/eharve06/slurmlog/out /cluster/tufts/hugheslab/eharve06/slurmlog/err
 
 "${VENV_BIN}/torchrun" --standalone --nproc_per_node=4 -m workflows.train \
-  --steps 2000 \
-  --eval-every 1000
+  --steps 1000000 \
+  --eval-every 100000

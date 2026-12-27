@@ -7,17 +7,17 @@ import torch.nn.functional as F
 from torch.nn.parallel import DistributedDataParallel as DDP
 
 from data.memmap import ByteMemmapDataset
-from model.byte_gpt import ByteGPT, ByteGPTConfig
+from model.perceiver_ar_byte_gpt import PerceiverARByteGPT, PerceiverARByteConfig
 from workflows.ddp import cleanup_ddp, init_ddp
 from workflows.eval import evaluate_bpb
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="DDP ByteGPT pretraining workflow")
+    parser = argparse.ArgumentParser(description="DDP PerceiverARByteGPT pretraining workflow")
     parser.add_argument("--train-bin", type=Path, default=Path("data/shards/fineweb_train.bin"))
-    parser.add_argument("--val-bin", type=Path, default=Path("data/shards/fineweb_train_val.bin"))
+    parser.add_argument("--val-bin", type=Path, default=Path("data/shards/fineweb_val.bin"))
     parser.add_argument("--ckpt-dir", type=Path, default=Path("checkpoints"))
-    parser.add_argument("--block-size", type=int, default=512)
+    parser.add_argument("--block-size", type=int, default=2048)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--steps", type=int, default=2000)
     parser.add_argument("--lr", type=float, default=3e-4)
@@ -31,13 +31,13 @@ def main() -> None:
     args = parse_args()
     ctx = init_ddp()
     try:
-        cfg = ByteGPTConfig(block_size=args.block_size)
+        cfg = PerceiverARByteConfig(block_size=args.block_size)
         args.ckpt_dir.mkdir(parents=True, exist_ok=True)
 
         train_ds = ByteMemmapDataset(str(args.train_bin), cfg.block_size, seed=args.seed + ctx.rank)
         val_ds = ByteMemmapDataset(str(args.val_bin), cfg.block_size, seed=42)
 
-        model = ByteGPT(cfg).to(ctx.device)
+        model = PerceiverARByteGPT(cfg).to(ctx.device)
         if ctx.world_size > 1:
             model = DDP(model, device_ids=[ctx.local_rank])
 
@@ -52,7 +52,7 @@ def main() -> None:
 
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
                 logits = model(x)
-                loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+                loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y[:, -logits.size(1):].reshape(-1))
 
             if scaler.is_enabled():
                 scaler.scale(loss).backward()

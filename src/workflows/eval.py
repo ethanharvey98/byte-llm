@@ -22,7 +22,7 @@ def evaluate_bpb(
         x, y = val_dataset.sample_batch(batch_size, device)
         with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
             logits = model(x)
-            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y[:, -logits.size(1):].reshape(-1))
         losses.append(loss)
 
     mean_loss = torch.stack(losses).mean()

@@ -1,3 +1,3 @@
-from src.model.byte_gpt import ByteGPT, ByteGPTConfig
+from src.model.perceiver_byte_gpt import PerceiverARByteGPT, PerceiverARByteConfig
 
-__all__ = ["ByteGPT", "ByteGPTConfig"]
+__all__ = ["PerceiverARByteGPT", "PerceiverARByteConfig"]
